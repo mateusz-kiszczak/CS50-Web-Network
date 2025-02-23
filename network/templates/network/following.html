@@ -1,0 +1,249 @@
+{% extends "network/layout.html" %}
+
+{% block body %}
+    <section>
+        <h1>Posts from your followings</h1>
+
+        <ul id="all-posts"></ul>
+
+        <div>
+            <button id="prev-page">Prev</button>
+                <p id="page-info">Page <span id="current-page"></span> of <span id="total-pages"></span></p>
+            <button id="next-page">Next</button>
+        </div>
+
+        <!-- Helper -->
+        <!-- 
+        Creates a hidden element with "id=user-logged-in".
+        This makes sure that only loggen in users can like and unlike posts.
+        Not logged users can still see the number of likes.   
+        -->
+        {% if user.is_authenticated %}
+        <div id="user-logged-in"></div>
+        {% endif %}
+    </section>
+    
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            // *
+            // GET Posts
+            // *
+
+            const postsPerPage = 10;
+            let pageNumber = 1;
+            let totalPosts;
+            let totalPages;
+
+            const getPosts = () => {
+                fetch("{% url 'following_posts' %}")
+                .then(response => response.json())
+                .then(data => {
+                    const allPosts = document.getElementById("all-posts");
+                    totalPosts = data.length;
+                    totalPages = Math.ceil(totalPosts / postsPerPage);
+
+                    // If total pages are 0 due to no posts assingn 1 (page 1)
+                    if (!totalPages) {
+                        totalPages = 1;
+                    }
+
+                    // Test values
+                    // console.log(data);
+                    // console.log(totalPosts);
+
+                    // Fist post on page. For example:
+                    // If we are on page 1 and posts per page limit is 10 the first post has "index" = 1
+                    // If we are on page 2, posts limit 10, first post "index" = 11
+                    let firstPostIndex = (pageNumber * postsPerPage) - postsPerPage;
+
+                    // Last post on page
+                    let postsLimit = pageNumber * postsPerPage - 1;
+                    
+                    // Every time page number changes we will loop through new posts
+                    for (let i = firstPostIndex; i < postsLimit; i++) {
+                        if (i < totalPosts) {
+                            // List element
+                            const li  = document.createElement("li");
+                            
+                            // Anchor element with user name
+                            const a = document.createElement("a");
+                            a.setAttribute("href", `/user/${data[i].user__id}`);
+                            a.textContent = `${ data[i].user__username }`;
+                            
+                            // Post content
+                            const postDiv = document.createElement("div");
+                            const pBody = document.createElement("p");
+                            pBody.textContent = `${ data[i].body }`;
+                            const pDate = document.createElement("p");
+                            pDate.textContent = `${ data[i].date }`;
+                            postDiv.appendChild(pBody);
+                            postDiv.appendChild(pDate);
+                            
+                            // Like button
+                            const likeDiv = document.createElement("div");
+                            likeDiv.setAttribute("role", "button");
+                            likeDiv.setAttribute("data-post-id", `${data[i].id}`);
+                            const pLike = document.createElement("p");
+                            const spanLike = document.createElement("span");
+                            spanLike.setAttribute("id", "likes-count");
+                            spanLike.textContent = `${data[i].likes_count}`
+                            pLike.textContent = "Like";
+                            pLike.appendChild(spanLike);
+                            likeDiv.appendChild(pLike);
+                            
+                            
+                            // Add elements to the list
+                            li.appendChild(a);
+                            li.appendChild(postDiv);
+                            li.appendChild(likeDiv);
+                            allPosts.appendChild(li);
+                        }
+                    }
+
+                    // PAGINATION
+
+                    // Update DOM with page number and total pages
+                    document.getElementById("current-page").textContent = pageNumber;
+                    document.getElementById("total-pages").textContent = totalPages;
+
+                    const prevButton = document.getElementById("prev-page");
+                    const nextButton = document.getElementById("next-page");
+                    const pageInfo = document.getElementById("page-info");
+
+                    // Pagination visibility
+                    // Page info
+                    if (!totalPosts || totalPosts === 0) {
+                        pageInfo.style.display = "none";
+                    } else {
+                        pageInfo.style.display = "block";
+                    }
+                
+                    // Previous button
+                    if (pageNumber === 1) {
+                        prevButton.style.display = "none";
+                    } else {
+                        prevButton.style.display = "block"
+                    }
+                
+                    // Next button
+                    if (pageNumber === totalPages) {
+                        nextButton.style.display = "none";
+                    } else {
+                        nextButton.style.display = "block"
+                    }
+
+
+                    // *
+                    // POST Like/Unlike
+                    // *
+
+                    if (document.getElementById("user-logged-in")) {
+
+                        const likeButtons = document.querySelectorAll("[data-post-id]");
+                        
+                        likeButtons.forEach(likeButton => {
+                            likeButton.addEventListener("click", (event) => {
+
+                                const postId = likeButton.dataset.postId;
+
+                                fetch("{% url 'like' %}", {
+                                    method: "POST",
+                                    headers: {
+                                        "Content-Type": "application/json",
+                                        "X-CSRFToken": getCookies("csrftoken")
+                                    },
+                                    body: JSON.stringify({ postId })
+                                })
+                                .then(response => {
+                                    if (!response.ok) {
+                                        return response.json()
+                                        .then(err => {
+                                            throw new Error(err.error)
+                                        });
+                                    }
+                                    return response.json();
+                                })
+                                .then(newLike => {
+                                    likeButton.querySelector("#likes-count").textContent = newLike.likes_count;
+
+                                    if (newLike.like) {
+                                        console.log("You liked this post!");
+
+                                    } else {
+                                        console.log("You unliked this post!");
+                                    }
+                                })
+                                .catch(error => console.error('Error fetching posts:', error));
+                            })
+                        })
+                    }
+                })
+                .catch(error => console.error('Error fetching posts:', error));
+            }
+            
+            // Call getPosts on the first load
+            getPosts();
+
+            // Remove all the posts from the list and fetch new ones
+            const rePrintPosts = () => {
+                // Remove current list elements from ul
+                const postslist = document.getElementById("all-posts");
+                    const listItems = postslist.querySelectorAll("li");
+
+                    listItems.forEach(li => {
+                        postslist.removeChild(li);
+                    })
+
+                    // Fetch new posts
+                    getPosts();
+            } 
+
+            // Manage pagination
+            const prevButton = document.getElementById("prev-page");
+            const nextButton = document.getElementById("next-page");
+
+            const handleNextPage = () => {
+                if (postsPerPage * pageNumber < totalPosts) {
+                    // Increase the page number - go to the next page
+                    pageNumber++;
+
+                    rePrintPosts();
+                }
+            }
+
+            const handlePrevPage = () => {
+                if (pageNumber > 1) {
+                    // Increase the page number - go to the next page
+                    pageNumber--;
+
+                    rePrintPosts();
+                }
+            }
+
+            prevButton.addEventListener("click", handlePrevPage);
+            nextButton.addEventListener("click", handleNextPage);
+
+    
+            // Function for CSRF tocken
+            function getCookies(name) {
+                let CookieValue = null;
+
+                if (document.cookie && document.cookie !== "") {
+                    const cookies = document.cookie.split(";");
+
+                    for (let i = 0; i < cookies.length; i++) {
+                        const cookie = cookies[i].trim();
+
+                        if (cookie.substring(0, name.length + 1) === (name + "=")) {
+                            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+
+                            break;
+                        }
+                    }
+                }
+
+                return cookieValue;
+            }
+        });
+    </script>
+{% endblock %}

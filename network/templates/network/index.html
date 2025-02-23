@@ -1,0 +1,462 @@
+{% extends "network/layout.html" %}
+
+{% block body %}
+    <section>
+        <h1>All Posts</h1>
+
+        {% if user.is_authenticated %}
+        <form id="add-new-post">
+            <label for="post-body">Add new post</label>
+            <textarea name="post-body" id="post-body"></textarea>
+            <input type="submit" value="Post">
+        </form>
+        {% endif %}
+        
+        <ul id="all-posts">
+
+        </ul>
+        <div>
+            <button id="prev-page">Prev</button>
+                <p id="page-info">Page <span id="current-page"></span> of <span id="total-pages"></span></p>
+            <button id="next-page">Next</button>
+        </div>
+
+        <!-- Helper -->
+        <!-- 
+        Creates a hidden element with "id=user-logged-in".
+        This makes sure that only loggen in users can like and unlike posts.
+        Not logged users can still see the number of likes.   
+        -->
+        {% if user.is_authenticated %}
+        <div id="user-logged-in"></div>
+        {% endif %}
+    </section>
+    
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            // *
+            // GET Posts
+            // *
+
+            const postsPerPage = 10;
+            let pageNumber = 1;
+            let totalPosts;
+            let totalPages;
+
+            const getPosts = () => {
+                fetch("{% url 'posts' %}")
+                .then(response => response.json())
+                .then(data => {
+                    const allPosts = document.getElementById("all-posts");
+                    totalPosts = data.length;
+                    totalPages = Math.ceil(totalPosts / postsPerPage);
+
+                    // If total pages are 0 due to no posts assingn 1 (page 1)
+                    if (!totalPages) {
+                        totalPages = 1;
+                    }
+
+                    // Test values
+                    // console.log(data);
+                    // console.log(totalPosts);
+
+                    // Fist post on page. For example:
+                    // If we are on page 1 and posts per page limit is 10 the first post has "index" = 1
+                    // If we are on page 2, posts limit 10, first post "index" = 11
+                    let firstPostIndex = (pageNumber * postsPerPage) - postsPerPage;
+
+                    // Last post on page
+                    let postsLimit = pageNumber * postsPerPage - 1;
+                    
+                    // Every time page number changes we will loop through new posts
+                    for (let i = firstPostIndex; i < postsLimit; i++) {
+                        if (i < totalPosts) {
+                            // List element
+                            const li  = document.createElement("li");
+                            
+                            // Anchor element with user name
+                            const a = document.createElement("a");
+                            a.setAttribute("href", `/user/${data[i].user__id}`);
+                            a.textContent = `${ data[i].user__username }`;
+                            
+                            // Post content
+                            const postDivMain = document.createElement("div");
+                            postDivMain.setAttribute("id", `post-container-${data[i].id}`);
+                            const postDivWrapper = document.createElement("div");
+                            postDivWrapper.setAttribute("id", `post-wrapper-${data[i].id}`);
+                            const pBody = document.createElement("p");
+                            pBody.setAttribute("id", `post-body-${data[i].id}`)
+                            pBody.textContent = `${ data[i].body }`;
+                            const pDate = document.createElement("p");
+                            pDate.setAttribute("id", `post-date-${data[i].id}`)
+                            pDate.textContent = `${ data[i].date }`;
+                            postDivWrapper.appendChild(pBody);
+                            postDivWrapper.appendChild(pDate);
+                            postDivMain.appendChild(postDivWrapper);
+                            
+                            // If post belongs to logged in user add edit button/form
+                            if (data[i].is_own_post) {
+                                const editButton = document.createElement("button");
+                                editButton.setAttribute("data-edit-post-id", `${data[i].id}`);
+                                editButton.textContent = "Edit";
+                                postDivWrapper.appendChild(editButton);
+                            }
+
+                            // Like button
+                            const likeDiv = document.createElement("div");
+                            likeDiv.setAttribute("role", "button");
+                            likeDiv.setAttribute("data-post-id", `${data[i].id}`);
+                            const pLike = document.createElement("p");
+                            const spanLike = document.createElement("span");
+                            spanLike.setAttribute("id", "likes-count");
+                            spanLike.textContent = `${data[i].likes_count}`
+                            pLike.textContent = "Like";
+                            pLike.appendChild(spanLike);
+                            likeDiv.appendChild(pLike);
+                            
+                            
+                            // Add elements to the list
+                            li.appendChild(a);
+                            li.appendChild(postDivMain);
+                            li.appendChild(likeDiv);
+                            allPosts.appendChild(li);
+                        }
+                    }
+
+                    // *
+                    // UPDATE Edit post
+                    // *
+
+                    const editButtons = document.querySelectorAll("[data-edit-post-id]");
+
+                    editButtons.forEach(editButton => {
+                        editButton.addEventListener("click", (even) => {
+                            const postId = editButton.dataset.editPostId;
+
+                            // Current post elements
+                            const postContainer = document.getElementById(`post-container-${postId}`);
+                            const postWrapper = document.getElementById(`post-wrapper-${postId}`);
+                            const postBody = document.getElementById(`post-body-${postId}`);
+                            const postDate = document.getElementById(`post-date-${postId}`);
+
+                            // Get current post content
+                            const postBodyValue = postBody.textContent;
+                            const postDateValue = postDate.textContent;
+
+                            // Add edit post form
+
+                            // Create new edit post form
+                            const editForm = document.createElement("form");
+                            editForm.setAttribute("id", "edit-post-form");
+                            // textarea
+                            const editLabel = document.createElement("label");
+                            editLabel.setAttribute("for", "edit-post");
+                            editLabel.textContent = "Edit Post";
+                            const editBody = document.createElement("textarea");
+                            editBody.setAttribute("name", "edit-post");
+                            editBody.setAttribute("id", "edit-post");
+                            editBody.textContent = postBodyValue;
+                            // Hidden input with post id
+                            const editId = document.createElement("input");
+                            editId.setAttribute("name", "edit-id");
+                            editId.setAttribute("hidden", "true");
+                            editId.setAttribute("value", postId);
+                            // Submit
+                            const editSubmit = document.createElement("input");
+                            editSubmit.setAttribute("type", "submit");
+                            editSubmit.setAttribute("value", "Save");
+                            // Put the form together
+                            editForm.appendChild(editLabel);
+                            editForm.appendChild(editBody);
+                            editForm.appendChild(editId);
+                            editForm.appendChild(editSubmit);
+                            
+                            // Make sure only one edit form is in the DOM.
+                            const openedEditForm = document.getElementById("edit-post-form");
+
+                            if (openedEditForm) {
+                                // 1. Display hidden post content
+                                const postParentElement = openedEditForm.parentElement;
+                                
+                                // Get post
+                                const childPost = postParentElement.querySelector('[id*="post-wrapper-"]');
+                                
+                                // Show currently edited post
+                                childPost.style.display = "block";
+
+                                // 2. Remove edit form
+                                openedEditForm.remove();
+
+                                // 3. Add edit post form
+                                postContainer.appendChild(editForm);
+
+                                // 4. Hide newly editing post
+                                // Get edit form parent
+                                const postParentEl = editForm.parentElement;
+
+                                // Get post
+                                const childPostEl = postParentEl.querySelector('[id*="post-wrapper-"]');
+
+                                // Hide currently edited post
+                                childPostEl.style.display = "none";
+
+
+                            } else {
+                                // Add edit post form
+                                postContainer.appendChild(editForm);
+
+                                // Get edit form parent
+                                const postParentElement = editForm.parentElement;
+
+                                // Get post
+                                const childPost = postParentElement.querySelector('[id*="post-wrapper-"]');
+
+                                // Hide currently edited post
+                                childPost.style.display = "none";
+                            }
+
+                            // FETCH UPDATE POST
+        
+                            const newEditForm = document.getElementById("edit-post-form");
+                            
+                            if (newEditForm) {
+                                newEditForm.addEventListener("submit", (event) => {
+                                    event.preventDefault();
+        
+                                    const postBody = event.target.elements["edit-post"].value;
+                                    const postId = event.target.elements["edit-id"].value;
+                                    
+                                    fetch("{% url 'edit_post' %}", {
+                                        method: "POST",
+                                        headers: {
+                                            "Content-Type": "application/json",
+                                            "X-CSRFToken": getCookies("csrftoken")
+                                        },
+                                        body: JSON.stringify({ 
+                                            postBody, 
+                                            postId 
+                                        }),
+                                    })
+                                    .then(response => {
+                                        if (!response.ok) {
+                                            return response.json()
+                                            .then(err => {
+                                                throw new Error(err.error)
+                                            });
+                                        }
+                                        return response.json();
+                                    })
+                                    .then(newEditedPost => {
+                                        // Remove edit form
+                                        document.getElementById("edit-post-form").remove();
+
+                                        // Make post visible
+                                        document.getElementById(`post-wrapper-${newEditedPost.post_id}`).style.display = "block";
+
+                                        // Update posts body to newly edited one
+                                        document.getElementById(`post-body-${newEditedPost.post_id}`).textContent = newEditedPost.new_body;
+                                    })
+                                    .catch(error => {
+                                        console.log("Error when editting post!");
+                                    })
+                                })
+                            }
+                        });
+                    });
+
+
+
+
+
+
+                    // PAGINATION
+
+                    // Update DOM with page number and total pages
+                    document.getElementById("current-page").textContent = pageNumber;
+                    document.getElementById("total-pages").textContent = totalPages;
+
+                    const prevButton = document.getElementById("prev-page");
+                    const nextButton = document.getElementById("next-page");
+                    const pageInfo = document.getElementById("page-info");
+
+                    // Pagination visibility
+                    // Page info
+                    if (!totalPosts || totalPosts === 0) {
+                        pageInfo.style.display = "none";
+                    } else {
+                        pageInfo.style.display = "block";
+                    }
+                
+                    // Previous button
+                    if (pageNumber === 1) {
+                        prevButton.style.display = "none";
+                    } else {
+                        prevButton.style.display = "block"
+                    }
+                
+                    // Next button
+                    if (pageNumber === totalPages) {
+                        nextButton.style.display = "none";
+                    } else {
+                        nextButton.style.display = "block"
+                    }
+
+
+                    // *
+                    // POST Like/Unlike
+                    // *
+
+                    if (document.getElementById("user-logged-in")) {
+
+                        const likeButtons = document.querySelectorAll("[data-post-id]");
+                        
+                        likeButtons.forEach(likeButton => {
+                            likeButton.addEventListener("click", (event) => {
+
+                                const postId = likeButton.dataset.postId;
+
+                                fetch("{% url 'like' %}", {
+                                    method: "POST",
+                                    headers: {
+                                        "Content-Type": "application/json",
+                                        "X-CSRFToken": getCookies("csrftoken")
+                                    },
+                                    body: JSON.stringify({ postId })
+                                })
+                                .then(response => {
+                                    if (!response.ok) {
+                                        return response.json()
+                                        .then(err => {
+                                            throw new Error(err.error)
+                                        });
+                                    }
+                                    return response.json();
+                                })
+                                .then(newLike => {
+                                    likeButton.querySelector("#likes-count").textContent = newLike.likes_count;
+
+                                    if (newLike.like) {
+                                        console.log("You liked this post!");
+
+                                    } else {
+                                        console.log("You unliked this post!");
+                                    }
+                                })
+                                .catch(error => console.error('Error fetching posts:', error));
+                            })
+                        })
+                    }
+                })
+                .catch(error => console.error('Error fetching posts:', error));
+            }
+            
+            // Call getPosts on the first load
+            getPosts();
+
+            // Remove all the posts from the list and fetch new ones
+            const rePrintPosts = () => {
+                // Remove current list elements from ul
+                const postslist = document.getElementById("all-posts");
+                const listItems = postslist.querySelectorAll("li");
+
+                listItems.forEach(li => {
+                    postslist.removeChild(li);
+                })
+
+                // Fetch new posts
+                getPosts();
+            } 
+
+            // Manage pagination buttons
+
+            const prevButton = document.getElementById("prev-page");
+            const nextButton = document.getElementById("next-page");
+
+            const handleNextPage = () => {
+                if (postsPerPage * pageNumber < totalPosts) {
+                    // Increase the page number - go to the next page
+                    pageNumber++;
+
+                    rePrintPosts();
+                }
+            }
+
+            const handlePrevPage = () => {
+                if (pageNumber > 1) {
+                    // Increase the page number - go to the next page
+                    pageNumber--;
+
+                    rePrintPosts();
+                }
+            }
+
+            prevButton.addEventListener("click", handlePrevPage);
+            nextButton.addEventListener("click", handleNextPage);
+
+
+            // *
+            // POST New Post
+            // *
+
+            const newPostForm = document.getElementById("add-new-post");
+
+            if (newPostForm) {
+                newPostForm.addEventListener("submit", (event) => {
+                event.preventDefault();
+                
+                const postBody = event.target.elements["post-body"].value;
+
+                fetch("{% url 'new_post' %}", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": getCookies("csrftoken")
+                    },
+                    body: JSON.stringify({ postBody })
+                    })
+                    .then(response => {
+                        if (!response.ok) {
+                            return response.json()
+                            .then(err => {
+                                throw new Error(err.error)
+                            });
+                        }
+                        return response.json();
+                    })
+                    .then(newPost => {
+                        console.log("Post added Successfully!");
+                        
+                        // Make a new post visible right away
+                        rePrintPosts();
+                        
+                        // Clean post textarea element
+                        document.getElementById("post-body").value = "";
+                    })
+                    .catch(error => {
+                        console.log("Error when adding post!");
+                    })
+                })
+            }
+            // Function for CSRF tocken
+            function getCookies(name) {
+                let CookieValue = null;
+
+                if (document.cookie && document.cookie !== "") {
+                    const cookies = document.cookie.split(";");
+
+                    for (let i = 0; i < cookies.length; i++) {
+                        const cookie = cookies[i].trim();
+
+                        if (cookie.substring(0, name.length + 1) === (name + "=")) {
+                            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+
+                            break;
+                        }
+                    }
+                }
+
+                return cookieValue;
+            }
+        });
+    </script>
+{% endblock %}
