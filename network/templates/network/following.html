@@ -2,14 +2,14 @@
 
 {% block body %}
     <section>
-        <h1>Posts from your followings</h1>
+        <h1 class="header-1">Posts from your followings</h1>
 
         <ul id="all-posts"></ul>
 
-        <div>
-            <button id="prev-page">Prev</button>
-                <p id="page-info">Page <span id="current-page"></span> of <span id="total-pages"></span></p>
-            <button id="next-page">Next</button>
+        <div class="pagination">
+            <button class="button button--blue" id="prev-page">Prev</button>
+            <p id="page-info">Page <span id="current-page"></span> of <span id="total-pages"></span></p>
+            <button class="button button--blue" id="next-page">Next</button>
         </div>
 
         <!-- Helper -->
@@ -19,7 +19,9 @@
         Not logged users can still see the number of likes.   
         -->
         {% if user.is_authenticated %}
-        <div id="user-logged-in"></div>
+
+            <div id="user-logged-in"></div>
+
         {% endif %}
     </section>
     
@@ -71,30 +73,46 @@
                             a.textContent = `${ data[i].user__username }`;
                             
                             // Post content
-                            const postDiv = document.createElement("div");
+                            const postDivMain = document.createElement("div");
+                            postDivMain.setAttribute("id", `post-container-${data[i].id}`);
+                            const postDivWrapper = document.createElement("div");
+                            postDivWrapper.setAttribute("id", `post-wrapper-${data[i].id}`);
                             const pBody = document.createElement("p");
+                            pBody.setAttribute("id", `post-body-${data[i].id}`)
                             pBody.textContent = `${ data[i].body }`;
                             const pDate = document.createElement("p");
+                            pDate.setAttribute("id", `post-date-${data[i].id}`)
                             pDate.textContent = `${ data[i].date }`;
-                            postDiv.appendChild(pBody);
-                            postDiv.appendChild(pDate);
+                            postDivWrapper.appendChild(pBody);
+                            postDivWrapper.appendChild(pDate);
+                            postDivMain.appendChild(postDivWrapper);
                             
+                            // If post belongs to logged in user add edit button/form
+                            if (data[i].is_own_post) {
+                                const editButton = document.createElement("button");
+                                editButton.setAttribute("data-edit-post-id", `${data[i].id}`);
+                                editButton.setAttribute("class", "button button--indigo edit-button");
+                                editButton.textContent = "Edit";
+                                postDivWrapper.appendChild(editButton);
+                            }
+
                             // Like button
                             const likeDiv = document.createElement("div");
                             likeDiv.setAttribute("role", "button");
                             likeDiv.setAttribute("data-post-id", `${data[i].id}`);
+                            likeDiv.setAttribute("class", "button button--black");
                             const pLike = document.createElement("p");
                             const spanLike = document.createElement("span");
                             spanLike.setAttribute("id", "likes-count");
-                            spanLike.textContent = `${data[i].likes_count}`
-                            pLike.textContent = "Like";
+                            spanLike.textContent = `${data[i].likes_count} 👍`
+                            pLike.textContent = "Likes ";
                             pLike.appendChild(spanLike);
                             likeDiv.appendChild(pLike);
                             
                             
                             // Add elements to the list
                             li.appendChild(a);
-                            li.appendChild(postDiv);
+                            li.appendChild(postDivMain);
                             li.appendChild(likeDiv);
                             allPosts.appendChild(li);
                         }
@@ -164,7 +182,7 @@
                                     return response.json();
                                 })
                                 .then(newLike => {
-                                    likeButton.querySelector("#likes-count").textContent = newLike.likes_count;
+                                    likeButton.querySelector("#likes-count").textContent = newLike.likes_count + " 👍";
 
                                     if (newLike.like) {
                                         console.log("You liked this post!");

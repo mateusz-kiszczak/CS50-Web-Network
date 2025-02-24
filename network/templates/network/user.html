@@ -2,29 +2,35 @@
 
 {% block body %}
     <section>
-        <h1>{{ viewed_user.username }}</h1>
-        <div>
-            <p><span id="followers-count">{{ followers_count }}</span> Fallowers</p>
-            <p><span>{{ viewed_user.username }}</span> fallows <span>{{ followings_count }}</span> users</p>
-        </div>
-        <div>
+        <h1 class="header-1">{{ viewed_user.username }}</h1>
+        <div class="followers-container">
+            <p class="followers__followers-counter">
+                <span id="followers-count">{{ followers_count }}</span> 
+                {% if followers_count == 1 %}
+                    Fallower
+                {% else %}
+                    Followers
+                {% endif %}
+            </p>
+            <p class="followers__followings-counter"><span>{{ viewed_user.username }}</span> fallows <span>{{ followings_count }}</span> users</p>
+        
             {% if user.is_authenticated %}
                 {% if followers %}
-                    <button id="follow-user">Unfollow</button>
+                    <button class="button button--white" id="follow-user">Unfollow</button>
                 {% else %}
-                    <button id="follow-user">Follow</button>
+                    <button class="button button--white" id="follow-user">Follow</button>
                 {% endif %}
             {% endif %}
         </div>
         <section>
-            <h2>{{ viewed_user.username }} posts</h2>
-            <ul id="all-posts">
+            <h2 class="header-2">{{ viewed_user.username }}'s posts</h2>
+            
+            <ul id="all-posts"></ul>
 
-            </ul>
-            <div>
-                <button id="prev-page">Prev</button>
-                    <p id="page-info">Page <span id="current-page"></span> of <span id="total-pages"></span></p>
-                <button id="next-page">Next</button>
+            <div class="pagination">
+                <button class="button button--blue" id="prev-page">Prev</button>
+                <p id="page-info">Page <span id="current-page"></span> of <span id="total-pages"></span></p>
+                <button class="button button--blue" id="next-page">Next</button>
             </div>
 
             <!-- Helper -->
@@ -104,6 +110,7 @@
                             if (data[i].is_own_post) {
                                 const editButton = document.createElement("button");
                                 editButton.setAttribute("data-edit-post-id", `${data[i].id}`);
+                                editButton.setAttribute("class", "button button--indigo edit-button");
                                 editButton.textContent = "Edit";
                                 postDivWrapper.appendChild(editButton);
                             }
@@ -112,11 +119,12 @@
                             const likeDiv = document.createElement("div");
                             likeDiv.setAttribute("role", "button");
                             likeDiv.setAttribute("data-post-id", `${data[i].id}`);
+                            likeDiv.setAttribute("class", "button button--black");
                             const pLike = document.createElement("p");
                             const spanLike = document.createElement("span");
                             spanLike.setAttribute("id", "likes-count");
-                            spanLike.textContent = `${data[i].likes_count}`
-                            pLike.textContent = "Like";
+                            spanLike.textContent = `${data[i].likes_count} 👍`
+                            pLike.textContent = "Likes ";
                             pLike.appendChild(spanLike);
                             likeDiv.appendChild(pLike);
                             
@@ -171,6 +179,7 @@
                             const editSubmit = document.createElement("input");
                             editSubmit.setAttribute("type", "submit");
                             editSubmit.setAttribute("value", "Save");
+                            editSubmit.setAttribute("class", "button button--pink");
                             // Put the form together
                             editForm.appendChild(editLabel);
                             editForm.appendChild(editBody);
@@ -188,7 +197,7 @@
                                 const childPost = postParentElement.querySelector('[id*="post-wrapper-"]');
                                 
                                 // Show currently edited post
-                                childPost.style.display = "block";
+                                childPost.style.display = "flex";
 
                                 // 2. Remove edit form
                                 openedEditForm.remove();
@@ -257,7 +266,7 @@
                                         document.getElementById("edit-post-form").remove();
 
                                         // Make post visible
-                                        document.getElementById(`post-wrapper-${newEditedPost.post_id}`).style.display = "block";
+                                        document.getElementById(`post-wrapper-${newEditedPost.post_id}`).style.display = "flex";
 
                                         // Update posts body to newly edited one
                                         document.getElementById(`post-body-${newEditedPost.post_id}`).textContent = newEditedPost.new_body;
@@ -334,7 +343,7 @@
                                     return response.json();
                                 })
                                 .then(newLike => {
-                                    likeButton.querySelector("#likes-count").textContent = newLike.likes_count;
+                                    likeButton.querySelector("#likes-count").textContent = newLike.likes_count + " 👍";
 
                                     if (newLike.like) {
                                         console.log("You liked this post!");
@@ -467,7 +476,9 @@
             const toggleFollowButtonText = (event) => {
                 const buttonText = event.target.innerText;
 
-                if (buttonText === "Follow") {
+                console.log(buttonText)
+
+                if (buttonText === "FOLLOW") {
                     event.target.innerText = "Unfollow";
                 } else {
                     event.target.innerText = "Follow";

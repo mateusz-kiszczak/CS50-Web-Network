@@ -2,23 +2,26 @@
 
 {% block body %}
     <section>
-        <h1>All Posts</h1>
+        <h1 class="header-1">Network Posts</h1>
 
         {% if user.is_authenticated %}
-        <form id="add-new-post">
-            <label for="post-body">Add new post</label>
-            <textarea name="post-body" id="post-body"></textarea>
-            <input type="submit" value="Post">
-        </form>
+
+            <form class="new-post-form" id="add-new-post">
+                <div>
+                    <label for="post-body">Add new post</label>
+                    <textarea name="post-body" id="post-body"></textarea>
+                </div>
+                <input class="button button--blue" type="submit" value="Post">
+            </form>
+
         {% endif %}
         
-        <ul id="all-posts">
+        <ul id="all-posts"></ul>
 
-        </ul>
-        <div>
-            <button id="prev-page">Prev</button>
-                <p id="page-info">Page <span id="current-page"></span> of <span id="total-pages"></span></p>
-            <button id="next-page">Next</button>
+        <div class="pagination">
+            <button class="button button--blue" id="prev-page">Prev</button>
+            <p id="page-info">Page <span id="current-page"></span> of <span id="total-pages"></span></p>
+            <button class="button button--blue" id="next-page">Next</button>
         </div>
 
         <!-- Helper -->
@@ -28,7 +31,9 @@
         Not logged users can still see the number of likes.   
         -->
         {% if user.is_authenticated %}
-        <div id="user-logged-in"></div>
+
+            <div id="user-logged-in"></div>
+
         {% endif %}
     </section>
     
@@ -98,6 +103,7 @@
                             if (data[i].is_own_post) {
                                 const editButton = document.createElement("button");
                                 editButton.setAttribute("data-edit-post-id", `${data[i].id}`);
+                                editButton.setAttribute("class", "button button--indigo edit-button");
                                 editButton.textContent = "Edit";
                                 postDivWrapper.appendChild(editButton);
                             }
@@ -106,11 +112,12 @@
                             const likeDiv = document.createElement("div");
                             likeDiv.setAttribute("role", "button");
                             likeDiv.setAttribute("data-post-id", `${data[i].id}`);
+                            likeDiv.setAttribute("class", "button button--black");
                             const pLike = document.createElement("p");
                             const spanLike = document.createElement("span");
                             spanLike.setAttribute("id", "likes-count");
-                            spanLike.textContent = `${data[i].likes_count}`
-                            pLike.textContent = "Like";
+                            spanLike.textContent = `${data[i].likes_count} 👍`
+                            pLike.textContent = "Likes ";
                             pLike.appendChild(spanLike);
                             likeDiv.appendChild(pLike);
                             
@@ -165,6 +172,7 @@
                             const editSubmit = document.createElement("input");
                             editSubmit.setAttribute("type", "submit");
                             editSubmit.setAttribute("value", "Save");
+                            editSubmit.setAttribute("class", "button button--pink");
                             // Put the form together
                             editForm.appendChild(editLabel);
                             editForm.appendChild(editBody);
@@ -182,7 +190,7 @@
                                 const childPost = postParentElement.querySelector('[id*="post-wrapper-"]');
                                 
                                 // Show currently edited post
-                                childPost.style.display = "block";
+                                childPost.style.display = "flex";
 
                                 // 2. Remove edit form
                                 openedEditForm.remove();
@@ -251,7 +259,7 @@
                                         document.getElementById("edit-post-form").remove();
 
                                         // Make post visible
-                                        document.getElementById(`post-wrapper-${newEditedPost.post_id}`).style.display = "block";
+                                        document.getElementById(`post-wrapper-${newEditedPost.post_id}`).style.display = "flex";
 
                                         // Update posts body to newly edited one
                                         document.getElementById(`post-body-${newEditedPost.post_id}`).textContent = newEditedPost.new_body;
@@ -333,7 +341,7 @@
                                     return response.json();
                                 })
                                 .then(newLike => {
-                                    likeButton.querySelector("#likes-count").textContent = newLike.likes_count;
+                                    likeButton.querySelector("#likes-count").textContent = newLike.likes_count + " 👍";
 
                                     if (newLike.like) {
                                         console.log("You liked this post!");
